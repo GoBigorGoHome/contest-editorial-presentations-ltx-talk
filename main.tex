@@ -1,0 +1,594 @@
+\DocumentMetadata{tagging=off,lang=zh} %tagging=on 和 \setminted{breaklines} 不相容
+\documentclass{ltx-talk}
+
+% Packages
+\usepackage{ctex} %中文
+\usepackage{minted} %代码
+\usepackage{braket} %\set
+
+% Set up
+\setminted{baselinestretch=0.9,breaklines}
+\setCJKmainfont{Source Han Sans SC} %中文使用无衬线字体
+\DeclareEmphSequence{\bfseries}
+\graphicspath{{graphics/}}
+
+% Meta-data
+\title{CSP-S 考前信心赛讲解}
+\author{邹家树\\zjsdut@163.com}
+\date{2025年10月26日}
+
+\begin{document}
+
+  \maketitle
+
+  \begin{frame}
+    \frametitle{Divisors}
+    给定 $m$ 个不同的正整数 $a_1, a_2, \dots, a_m$。\\对每个 $k = 0, 1, \dots, m$ 计算，在 $1, 2, \dots, n$ 中有多少个正整数是 $a$ 中恰好 $k$ 个数的约数。
+
+    $1 \le m \le 200$，$1 \le a_i \le 10^9$，$1 \le n \le 10^9$。
+  \end{frame}
+
+  \begin{frame}
+  \frametitle{Divisors 解法}
+      \begin{itemize}
+          \item 注意到 $n$ 很大，$m$ 不大。
+          \item 解法一：对每个 $d = 1, \dots, n$，用 $d$ 试除 $a_1, \dots, a_m$，算出其中有多少个数能被 $d$ 整除。\\
+  时间 $O(nm)$。得分 30。
+          \item 解法二：对每个 $a_i$（$1 \le i \le m$），找出 $a_i$ 的所有约数。对 $a_i$ 的每个约数 $d$，$\mathrm{cnt}[d] \gets \mathrm{cnt}[d] + 1$。\\
+  可以在 $O(\sqrt{a_i})$ 的时间内找出 $a_i$ 的所有约数。$a_i$ 的约数个数不超过 $2\sqrt{a_i}$。\\
+  $\mathrm{cnt}$ 可用 \texttt{map<int,int>} 或 \texttt{unordered\_map<int,int>} 来实现。
+      \end{itemize}
+  \end{frame}
+
+  \begin{frame*}
+    \frametitle{Divisors 代码}
+    \begin{minted}{cpp}
+    map<int,int> cnt;
+    for (int i = 0; i < m; i++) {
+      int x;
+      cin >> x;
+      for (int d = 1; d * d <= x; d++)
+        if (x % d == 0) {
+          cnt[d]++;
+          if (d * d != x) 
+            cnt[x / d]++;
+        }
+    }
+    vector<int> ans(m + 1);
+    for (auto p : cnt) {
+      if (p.first > n) break;
+      ans[p.second]++;
+    }
+    ans[0] = n;
+    for (int i = 1; i <= m; i++)
+        ans[0] -= ans[i];
+    // ans[0] = n - accumulate(ans.begin(), ans.end(), 0);
+    \end{minted}
+  \end{frame*}
+
+    \begin{frame}
+        \frametitle{Market}
+        有 $n$ 家商店，每家店只卖一种物品，第 $i$ 家商店的物品单价为 $c_i$，价值为 $v_i$，商店开张时间为 $t_i$。
+
+        回答 $m$ 个询问，第 $j$ 个询问是在 $T_j$ 时刻购物，预算是 $M_j$，只能到开张时间不晚于 $T_j$ 的商店买，在每家商店至多买一件物品，总花费不超过 $M_j$，求所买物品的总价值可能达到的最大值。
+
+        $1 \le n \le 300$，$1 \le v_i \le 300$，$1 \le c_i \le 10^9$，$1 \le m \le 10^5$，$1 \le M_j \le 10^9$，$1 \le t_i, T_j \le n$。
+    \end{frame}
+
+    \begin{frame}
+        \frametitle{Market 思路（一）}
+        
+        \begin{itemize}
+            \item 一个\emph{01背包}问题，带 $m$ 个独立的询问。 
+            \item 物品有一个额外属性 $t$。询问有一个参数 $T$，只能选 $t \le T$ 的物品。
+            \item 把物品按 $t$ 从小到大排序，一个询问可以选的就是前若干个物品。
+            \item 按 $T$ 从小到大的顺序回答询问，不妨设 $T_1 \le T_2 \le \dots \le T_m$。询问 $i+1$ 相比询问 $i$ 可能会多一些可选的物品，就是那些满足 $T_i < t \le T_{i+1}$ 的物品。
+            \item  预算 $M$ 很大，所以「从前 $i$ 个物品里选，所选物品的总花费不超过 $j$，所选物品的总价值的最大值」这样的子问题不行。
+        \end{itemize}
+    \end{frame}
+
+    \begin{frame}
+        \frametitle{Market 思路（二）}
+
+        
+        物品的价值 $v$ 和物品的数量 $n$ 都不超过 $300$，所以总价值不超过 $90000$。于是我们考虑
+        \begin{block}{子问题}
+            $f[i][j]$：从前 $i$ 个物品里选，所选物品的总价值\emph{不小于} $j$，所选物品的\emph{总花费的最小值}。
+        \end{block}
+                
+        \begin{block}{边界条件}
+        \[
+        f[0][j] = \begin{cases}
+            0, & j = 0; \\
+            10^9+1, & 1 \le j \le 90000.
+        \end{cases} 
+        \]            
+        \end{block}
+
+        \begin{block}{递推式}
+        \[
+            f[i][j] = \begin{cases}
+                \min(f[i - 1][j], c_i), & 0 \le j < v_i; \\
+                \min(f[i - 1][j], f[i - 1][j - v_i] + c_i), & v_i \le j \le 90000.
+            \end{cases}
+        \]
+        \end{block}
+    \end{frame}
+
+    \begin{frame}
+        \frametitle{Market 思路（三）}
+        \begin{itemize}
+          \item 对于询问 $(M, T)$，假设可以从前 $i$ 个物品里选，答案就是满足 $f[i][j] \le M$ 的最大的 $j$。
+          \item 注意到 $f[i][j] \le f[i][j + 1]$，也就是说序列 $f[i]$ 单调不下降，我们可以在序列 $f[i]$ 上\emph{二分查找}来算出答案。
+        \end{itemize}
+
+
+
+    \end{frame}
+
+    \begin{frame*}
+      \frametitle{Market 代码（一）}
+      \begin{minted}{cpp}
+struct S { int c, v, t; };
+struct Q { int T, M, id; };
+bool cmp(S a, S b) {
+  return a.t < b.t;
+}
+bool cmp2(Q a, Q b) {
+  return a.T < b.T;
+}
+int main() {
+  // 输入
+  vector<S> s(n);//shop
+  vector<Q> q(m);//query
+  // 输入
+  sort(s.begin(), s.end(), cmp);
+  sort(q.begin(), q.end(), cmp2);
+      \end{minted}
+    \end{frame*}
+  
+  \begin{frame*}
+          \frametitle{Market 代码（二）}
+  \begin{minted}{cpp}
+  vector<int> ans(m);
+  int totv = 90000;
+  vector<int> f(totv + 1, 1e9 + 1);
+  f[0] = 0;
+  int i = 0;
+  for (Q buy : q) {
+    while (i < n && s[i].t <= buy.T) {
+      for (int j = totv; j >= s[i].v; j--)
+        f[j] = min(f[j], f[j - s[i].v] + s[i].c);
+      for (int j = 0; j < s[i].v; j++)
+        f[j] = min(f[j], s[i].c);
+      i++;
+    }
+    auto it = upper_bound(f.begin(), f.end(), buy.M);
+    ans[buy.id] = it - f.begin() - 1;
+  }
+  // 输出
+}
+  \end{minted}
+  \end{frame*}
+  
+  \begin{frame*}
+    \frametitle{连通性}
+    对于一个有 $n$ 个点的简单无向图，点从 $1$ 到 $n$ 编号，我们用一个二维 bool 数组 $g$ 来描述它：$g[u][v] = \mathrm{true} \iff \text{图中存在边 $(u, v)$}$。我们可以用 Floyd 算法来求这张图的连通性，代码如下
+    \begin{minted}{cpp}
+      void Floyd(int n) {
+        for (int k = 1; k <= n; ++k)
+          for (int i = 1; i <= n; ++i)
+            for (int j = 1; j <= n; ++j)
+              g[i][j] = g[i][j] || (i != j && g[i][k] && g[k][j]);
+      }
+    \end{minted}
+    有一天上述代码被篡改成
+    \begin{minted}{cpp}
+      void AttackedFloyd(int n, int m) {
+        for (int k = 1; k <= n - m; ++k)
+          for (int i = 1; i <= n; ++i)
+            for (int j = 1; j <= n; ++j)
+              g[i][j] = g[i][j] || (i != j && g[i][k] && g[k][j]);
+      }
+    \end{minted}
+    
+    回答 $T$ 个询问，一个询问给你 $n, m$，求有多少个不同的点数为 $n$ 的简单无向图，使得执行 \texttt{Floyd(n)} 和执行 \texttt{AttackedFloyd(n, m)} 得到的二维数组 $g$ 相同。答案模 $10^9 + 7$。
+
+    $1 \le T \le 10^5$，$1 \le n \le 100$，$0 \le m \le n$。
+  \end{frame*}
+
+  \begin{frame}
+    \frametitle{连通性 题目分析（一）}
+    AttackedFloyd(n, m) 和 Floyd(n) 得到的二维数组 $g$ 相同 $\iff$
+
+对任意两点 $u, v$（$u \ne v$），如果 $u, v$ 连通，那么图上存在一条从 $u$ 到 $v$ 的路径，它的\emph{中间点}的编号都不超过 $n - m$。
+  \end{frame}
+
+  \begin{frame}
+    \frametitle{连通性 题目分析（二）}
+我们把编号大于 $n - m$ 的点称为\emph{大点}，编号小于 $n - m$ 的点称为\emph{小点}。
+
+假设图 $G$ 满足条件，考虑 $G$ 的一个\emph{连通块} $H$。
+\begin{itemize}
+  \item 如果 $H$ 里全是大点，那么 $H$ 是完全图。
+  \item 如果 $H$ 里有小点也有大点，那么
+  \begin{itemize}
+    \item 删除 $H$ 里的大点之后，图仍然连通。或者说 $H$ 里的小点在 $H$ 上的\emph{导出子图}连通。
+    \item $H$ 里的每个大点都有和小点相连的边。
+  \end{itemize}
+  \item 于是我们得到，有 $x$ 个小点（$x\ge 1$）和 $y$ 个大点的\emph{连通图}的个数是
+  \[f[x] \cdot (2^{x} - 1)^y \cdot 2^{{y \choose 2}},\]
+  其中
+  \begin{itemize}
+    \item $f[x]$ 表示有 $x$ 个点、点有标号的简单连通无向图的个数，
+    \item ${y\choose 2}$ 即组合数 $\mathrm{C}_{y}^2$，表示从 $y$ 个东西里选 $2$ 个的方法数，等于 $y(y - 1) / 2$。
+  \end{itemize}
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}
+  \frametitle{连通性 解法（一）}
+
+  考虑递推。
+  \begin{block}{子问题}
+  $F[i][j]$：有 $i$ 个小点，$j$ 个大点时的答案；即 $n - m = i$，$m = j$ 时的答案。
+  \end{block}
+
+  \begin{block}{边界条件}
+    \[F[0][j] = B_j,\]
+    $B_j$ 是把 $j$ 个东西分成子集的方法数。这样的数被称为 \emph{Bell 数}。
+  \end{block}
+\end{frame}
+
+\begin{frame}
+  \frametitle{连通性 解法（二）}
+  \begin{block}{递推式}
+    对于 $i \ge 1$，$j \ge 0$ 有
+  \[
+    F[i][j] = \sum_{k = 1}^{i}\sum_{l = 0}^{j} {i - 1 \choose k - 1} {j \choose l} f[k]\cdot (2^k - 1)^{l} \cdot 2^{l \choose 2} \cdot F[i - k][j - l]
+  \]
+  在等号右边的和式中，$k$ 和 $l$ 表示 $1$ 号点所在的连通块里有 $k$ 个小点，$l$ 个大点。
+  \end{block}
+\end{frame}
+
+\begin{frame}
+\frametitle{连通性 解法（三）计算 $f[n]$}
+$f[n]$：有 $n$ 个点、点有标号的连通的简单无向图的数量。
+
+\begin{figure}
+  \centering
+  \includegraphics{connected_graphs.pdf}
+  \caption{$f[1] = 1$，$f[2] = 1$，$f[3] = 4$}
+\end{figure}
+    
+  $f[1] = 1$，对于 $n \ge 2$，有
+  \[
+  \begin{aligned}
+  f[n] &= \text{$n$个点的简单无向图的数量} - \text{$n$个点的\emph{不连通}简单无向图的数量}, \\
+  &= 2^{n \choose 2} - \sum_{i=1}^{n-1} {n - 1 \choose i - 1} f[i] \cdot 2^{n - i \choose 2},
+  \end{aligned}
+\]
+在和式中，$i$ 表示 $1$ 号点所在的连通块里有 $i$ 个点。
+
+
+  
+\end{frame}
+
+\begin{frame}
+  \frametitle{连通性 解法（四）计算 Bell 数 $B_n$}
+  $B_0 = 1$，对 $n \ge 0$ 有
+\[B_{n + 1} = \sum_{k=0}^{n} {n \choose k} B_{n - k},\]
+和式里的 $k$ 表示元素 $1$ 所在子集里除了 1 之外还有 $k$ 个元素。
+\end{frame}
+
+\begin{frame*}
+  \frametitle{连通性 代码（一）}
+  \begin{minted}{cpp}
+const int mod = 1e9 + 7;
+long long C[105][105];//组合数
+long long F[105][105];//DP数组
+long long f[105];//连通图的数量
+
+int power(int x, int n) {//快速幂
+  int ans = 1;
+  while (n > 0) {
+    if (n & 1)
+      ans = (long long) ans * x % mod;
+    x = (long long) x * x % mod;
+    n /= 2;
+  }
+  return ans;
+}
+  \end{minted}
+\end{frame*}
+
+\begin{frame*}
+  \frametitle{连通性 代码（二） 预处理}
+\begin{block}{计算组合数}
+  \begin{minted}{cpp}
+  for (int i = 0; i <= 100; i++) {
+    C[i][0] = 1;
+    for (int j = 1; j <= i; j++)
+      C[i][j] = (C[i - 1][j] + C[i - 1][j - 1]) % mod;
+  }
+  \end{minted}
+\end{block}
+
+  \begin{block}{计算 f[]}
+  \begin{minted}{cpp}
+  f[0] = 1;
+  for (int i = 1; i <= 100; i++) {
+    f[i] = power(2, i * (i - 1) / 2);
+    for (int j = 1; j < i; j++)
+      f[i] -= C[i - 1][j - 1] * f[j] % mod * power(2, (i - j) * (i - j - 1) / 2) % mod;
+    f[i] %= mod;
+    if (f[i] < 0) f[i] += mod;
+  }
+  \end{minted}
+\end{block}
+\end{frame*}
+
+  \begin{frame*}
+    \frametitle{连通性 代码（三）预处理}
+\begin{block}{计算 F[0][]（Bell 数）}
+  \begin{minted}{cpp}
+  F[0][0] = 1;
+  for (int i = 1; i <= 100; i++) {
+    for (int k = 1; k <= i; k++) // 1 所在的集合里有 k 个元素
+      F[0][i] += C[i - 1][k - 1] * F[0][i - k] % mod;
+    F[0][i] %= mod;
+  }
+  \end{minted}
+\end{block}
+\end{frame*}
+
+\begin{frame*}
+  \frametitle{连通性 代码（四）预处理}
+  \begin{block}{计算 F[i][j]}
+  \begin{minted}{cpp}
+  for (int i = 1; i <= 100; i++) {
+    for (int j = 0; j <= 100 - i; j++) {
+      for (int k = 1; k <= i; k++)
+        for (int l = 0; l <= j; l++)
+          F[i][j] += C[i - 1][k - 1] * C[j][l] % mod * f[k] % mod * power(power(2, k) - 1, l) % mod * power(2, l * (l - 1) / 2) % mod * F[i - k][j - l] % mod;
+      F[i][j] %= mod;
+    }
+  }
+\end{minted}
+  \end{block}
+\end{frame*}
+
+\begin{frame*}
+  \frametitle{连通性 代码（五）回答询问}
+  \begin{minted}{cpp}
+int T;
+cin >> T;
+while (T--) {
+  int n, m;
+  cin >> n >> m;
+  cout << F[n - m][m] << '\n';
+}
+  \end{minted}
+\end{frame*}
+
+\begin{frame}
+  \frametitle{树}
+  给你一棵有 $n$ 个点的树，点从 $1$ 到 $n$ 编号，和 $m$ 个点对 $(a_1, b_1), (a_2, b_2), \dots, (a_m, b_m)$。
+  
+  给树的边定向有 $2^{n-1}$ 种方法。求有多少种方法满足：对每个 $i=1,\dots, n$，存在一条从 $a_i$ 到 $b_i$ 或从 $b_i$ 到 $a_i$ 的路径。模 $10^9+7$。
+
+  $n, m \le 300000$，$1\le a_i, b_i \le n$。
+\end{frame}
+
+\begin{frame}
+  \frametitle{树 分析（一）}
+  \begin{itemize}
+    \item 考虑以 $1$ 号点为根的\emph{有根树}。
+    \item 边的方向有两种：\emph{向上}：从一个点到它的父节点；\emph{向下}：从一个点到它的某个孩子。
+    \item 对于非根节点 $u$，把连接 $u$ 和它的父节点的边称为 $u$ 的\emph{父边}。
+    \item   设 $a, b$ 是树上两点。如果给边定向之后，存在从 $a$ 到 $b$ 或从 $b$ 到 $a$ 的路径，那么
+    \begin{itemize}
+    \item 如果 $a$ 是 $b$ 的祖先或 $b$ 是 $a$ 的祖先，那么从 $a$ 到 $b$ 的路径上的边同向。
+    \item 如果 $a$ 不是 $b$ 的祖先且 $b$ 不是 $a$ 的祖先，设 $a, b$ 的\emph{最近公共祖先} 是 $c$，那么
+    \begin{columns}
+      \begin{column}{6cm}
+          \begin{itemize}
+            \item 从 $a$ 到 $c$ 的路径上的边同向，
+            \item 从 $b$ 到 $c$ 的路径上的边同向。
+            \item $a$ 的父边和 $b$ 的父边不同向。
+          \end{itemize} 
+      \end{column}
+      \begin{column}{4cm}
+        \includegraphics{abc.pdf}
+      \end{column}
+    \end{columns}
+  \end{itemize}
+
+  \end{itemize}
+\end{frame}
+
+\begin{frame}
+  \frametitle{树 分析（二）}
+
+  $m$ 个点对 $(a, b)$ 所施加的限制条件归结为两类：
+  \begin{enumerate}
+    \item 从 $a$ 到它的一个祖先 $c$ 的路径上的边同向。
+    \item $a$ 的父边和 $b$ 的父边不同向。
+  \end{enumerate}
+  第 1 类条件把树的 $n-1$ 条边划分成若干同向\emph{等价类}。
+
+  我们用第 2 类条件在边的等价类上\emph{建图}：如果 $a$ 的父边和 $b$ 的父边不同向，就加一条边连接 $a$ 的父边所在的等价类和 $b$ 的父边所在的等价类。
+  \begin{itemize}
+    \item 这个图的每个连通块必须可以\emph{二染色}，或者说是二分图。
+    \item 假设这个图有 $K$ 个连通块，答案就是 $2^{K}$。
+  \end{itemize}
+  
+
+\end{frame}
+
+\begin{frame*}
+  \frametitle{树 把树的边划分成若干同向\emph{等价类}}
+
+  用\emph{并查集}。
+  元素：$2, 3,\dots, n$。元素 $x$ 表示点 $x$ 的父边。
+
+  对于点对 $(a, b)$，设 $a, b$ 的最近公共祖先是 $c$，我们要用并查集做两件事：
+  \begin{columns}
+    \begin{column}{6cm}
+      \begin{itemize}
+        \item 合并从 $a$ 到 $c$ 的路径上的边。
+        \item 合并从 $b$ 到 $c$ 的路径上的边。
+      \end{itemize}
+    \end{column}
+
+    \begin{column}{4cm}
+      \includegraphics{abc2.pdf}
+    \end{column}
+  \end{columns}
+
+  我们有办法在不事先求出 $c$ 的情况下来做这两件事。
+  \end{frame*}
+
+  \begin{frame*}
+    \frametitle{准备工作}
+
+    \begin{block}{并查集}
+      \begin{minted}{cpp}
+    int pa[maxn];
+    int find(int x) {
+      return pa[x] == 0 ? x : pa[x] = find(pa[x]); //路径压缩
+    }
+      \end{minted}
+
+    有 $n$ 个元素（因此至多有 $n-1$ 次合并操作）和 $f$ 次 find 操作，只用路径压缩优化，\emph{最坏情况}运行时间是 $\Theta(n + f\cdot(1 + \log_{2+f/n} n))$。
+    \end{block}
+
+    \begin{block}{有根树的信息}
+    \begin{minted}{cpp}
+    int pv[maxn]; // pv[x]：x 的父节点
+    bool is_anc(int x, int y); // x是不是y的祖先？
+    \end{minted}
+  \end{block}
+  \end{frame*}
+  
+  \begin{frame*}
+    \frametitle{实现 is\_anc(x, y)}
+    \begin{minted}{cpp}
+int s[maxn], t[maxn]; //dfs序
+int pv[maxn];
+
+void dfs(int u, int p) {
+  s[u] = ++cnt;
+  pv[u] = p;
+  for (int v : g[u])
+    if (v != p)
+      dfs(v, u);
+  t[u] = cnt;
+}
+
+bool is_anc(int u, int v) {
+    return s[u] <= s[v] && s[v] <= t[u];
+}
+    \end{minted}
+  \end{frame*}
+
+  \begin{frame*}
+    \frametitle{核心代码}
+    \begin{columns}
+      \begin{column}{6cm}
+        \begin{minted}{cpp}
+void work(int a, int b) {
+  for (int x : {a, b}) {
+    int y = a + b - x;
+    if (is_anc(x, y))
+      continue;
+    x = find(x);
+    while (!is_anc(pv[x], y))
+      x = pa[x] = find(pv[x]);
+  }
+}
+    \end{minted}
+      \end{column}
+
+      \begin{column}{5cm}
+        \begin{figure}
+          \includegraphics{ab.pdf}
+          \caption{$x$ 的父节点不是 $y$ 的祖先}
+        \end{figure}
+
+      \end{column}
+    \end{columns}
+    
+  \end{frame*}
+
+  \begin{frame*}
+    \begin{block}{处理 $m$ 个点对}
+    \begin{minted}{cpp}
+      vector<pair<int,int>> edges;
+      for (int i = 0; i < m; i++) {
+        int a, b;
+        cin >> a >> b;
+        work(a, b);
+        if (!is_anc(a, b) && !is_anc(b, a))
+          edges.push_back({a, b});
+      }
+    \end{minted}
+  \end{block}
+
+  \begin{block}{建图}
+    \begin{minted}{cpp}
+      vector<int> gg[maxn]; // 全局数组
+      for (auto p : edges) {
+        int x = find(p.first);
+        int y = find(p.second);
+        gg[x].push_back(y);
+        gg[y].push_back(x);
+      }
+    \end{minted}
+  \end{block}
+  \end{frame*}
+  
+  \begin{frame*}
+    \begin{block}{判断 gg 的每个连通块能否二染色}
+      \begin{columns}
+        \begin{column}{6cm}
+\begin{minted}{cpp}
+int color[maxn];
+bool check(int u, int c) {
+  if (color[u])
+    return color[u] == c;
+
+  color[u] = c;
+  for (int v : gg[u])
+    if (!check(v, -c))
+      return false;
+
+  return true;
+}
+\end{minted}   
+        \end{column}
+
+\begin{column}{7cm}
+\begin{minted}{cpp}
+int ans = 1;
+for (int i = 2; i <= n; i++) {
+  if (pa[i] == 0 && !color[i]) {
+    if (!check(i, 1)) {
+      ans = 0;
+      break;
+    }
+    ans = ans * 2 % mod;
+  }
+}
+cout << ans << '\n';
+      \end{minted}    
+\end{column}
+      \end{columns}
+      
+    \end{block}
+  \end{frame*}
+  
+
+\end{document}
+
